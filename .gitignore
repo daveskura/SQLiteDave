@@ -2,7 +2,6 @@
 src/sqlitedave_package/folder_details.tsv
 src/sqlitedave_package/local_sqlite_db
 
-
 # Local editor configuration
 SQLiteDave.geany
 
@@ -17,3 +16,8 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Python build artefacts
+build/
+dist/
+*.egg-info/
