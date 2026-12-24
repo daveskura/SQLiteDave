@@ -1,3 +1,14 @@
 
 src/sqlitedave_package/folder_details.tsv
 src/sqlitedave_package/local_sqlite_db
+
+
+# Local editor configuration
+SQLiteDave.geany
+
+# Python generated files
+__pycache__/
+*.py[cod]
+
+# Local backup files
+*.backup
