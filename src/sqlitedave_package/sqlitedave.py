@@ -9,6 +9,7 @@ import sys
 from datetime import *
 import time
 import sqlite3
+import csv
 from garbledave_package.garbledave import garbledave 
 
 def splitTupleandGroup(k, inputTuple):
@@ -287,23 +288,14 @@ class sqlite_db:
 
 		return f
 
-	def export_query_to_csv(self,qry,csv_filename,szdelimiter=','):
+	def export_query_to_csv(self, qry, csv_filename, szdelimiter=','):
+		"""Export query results to CSV, correctly quoting CSV-special values."""
 		data = self.query(qry)
-		#print(data.description)
-		#sys.exit(0)
-		f = open(csv_filename,'w')
-		sz = ''
-		for k in [i[0] for i in data.description]:
-			sz += k + szdelimiter
-		f.write(sz[:-1] + '\n')
 
-		for row in data:
-			sz = ''
-			for i in range(0,len(data.description)):
-				sz += str(row[i])+ szdelimiter
-
-			f.write(sz[:-1] + '\n')
-				
+		with open(csv_filename, 'w', newline='', encoding='utf-8') as f:
+			writer = csv.writer(f, delimiter=szdelimiter)
+			writer.writerow([column[0] for column in data.description])
+			writer.writerows(data)
 
 	def export_table_to_csv(self,csvfile,tblname,szdelimiter=','):
 		if not self.does_table_exist(tblname):
@@ -356,93 +348,95 @@ class sqlite_db:
 			
 		return newstr
 
-	def load_csv_to_table(self,csvfile,tblname,withtruncate=True,szdelimiter=',',fields='',withextrafields={}):
-		self.delimiter = szdelimiter
+	def load_csv_to_table(self, csvfile, tblname, withtruncate=True,
+					  szdelimiter=',', fields='', withextrafields=None):
+		"""Load CSV rows into an existing SQLite table.
 
-		table_fields = self.getfielddefs(tblname)
-
+		CSV parsing follows the standard CSV rules, and values are passed to
+		SQLite as parameters rather than interpolated into SQL.
+		"""
 		if not self.does_table_exist(tblname):
-			raise Exception('Table does not exist.  Create table first')
+			raise Exception('Table does not exist. Create table first')
 
-		if withtruncate:
-			self.execute('DELETE FROM ' + tblname)
+		if withextrafields is None:
+			withextrafields = {}
 
-		lines = self.readincsvfile(csvfile,szdelimiter)
+		self.delimiter = szdelimiter
+		table_fields = self.getfielddefs(tblname)
+		field_by_name = {field.column_name.lower(): field for field in table_fields}
 
-		hdrs = lines[0].split(szdelimiter)
+		with open(csvfile, 'r', newline='', encoding='utf-8-sig') as csv_file:
+			reader = csv.reader(csv_file, delimiter=szdelimiter)
+			try:
+				headers = next(reader)
+			except StopIteration:
+				return
 
-		isqlhdr = 'INSERT INTO ' + tblname + '('
+			if fields:
+				insert_fields = [name.strip().strip('"`[]') for name in fields.split(',')]
+			else:
+				insert_fields = [self.clean_column_name(name.strip()) for name in headers]
 
-		if fields != '':
-			isqlhdr += fields	+ ') VALUES '	
-		else:
-			for i in range(0,len(hdrs)):
-				isqlhdr += self.clean_column_name(hdrs[i]) + ','
-			isqlhdr = isqlhdr[:-1] + ') VALUES '
+			# Extra fields are supplied as a mapping of column name to constant value.
+			for extra_field in withextrafields:
+				if extra_field not in insert_fields:
+					insert_fields.insert(0, extra_field)
 
-		skiprow1 = 0
-		batchcount = 0
-		ilines = ''
+			if not insert_fields:
+				raise ValueError('CSV file does not contain any columns')
 
-		with open(csvfile) as myfile:
-			for line in myfile:
-				if line.strip()!='':
-					if skiprow1 == 0:
-						skiprow1 = 1
+			unknown_fields = [name for name in insert_fields
+						  if name.lower() not in field_by_name]
+			if unknown_fields:
+				raise ValueError('Unknown table column(s): ' + ', '.join(unknown_fields))
+
+			if len(headers) != (len(insert_fields) - len(withextrafields)):
+				raise ValueError('CSV column count does not match the insert column count')
+
+			if withtruncate:
+				self.execute('DELETE FROM "' + tblname.replace('"', '""') + '"')
+
+			quoted_fields = ', '.join(
+				'"' + name.replace('"', '""') + '"' for name in insert_fields
+			)
+			placeholders = ', '.join('?' for _ in insert_fields)
+			insert_sql = (
+				'INSERT INTO "' + tblname.replace('"', '""') + '" '
+				'(' + quoted_fields + ') VALUES (' + placeholders + ')'
+			)
+
+			rows_to_insert = []
+			for row_number, row in enumerate(reader, start=2):
+				if not row:
+					continue
+				if len(row) != len(headers):
+					raise ValueError(
+						'CSV row ' + str(row_number) + ' has ' + str(len(row)) +
+						' columns; expected ' + str(len(headers))
+					)
+
+				values = [withextrafields[name] for name in withextrafields]
+				for field_name, value in zip(
+					[name for name in insert_fields if name not in withextrafields],
+					row
+				):
+					if value.strip().lower() in ('none', 'null'):
+						values.append(None)
+					elif value == '' and field_by_name[field_name.lower()].Need_Quotes != 'QUOTE':
+						values.append(None)
 					else:
-						batchcount += 1
-						unquotedline = self.handledblquotes(line.rstrip("\n"))
-						row = unquotedline.split(szdelimiter)
+						values.append(value)
 
-						newline = "("
-						for var in withextrafields:
-							newline += "'" + withextrafields[var]  + "',"
+				rows_to_insert.append(tuple(values))
 
-						for j in range(0,len(row)):
-
-							if row[j].lower() == 'none' or row[j].lower() == 'null':
-								newline += "NULL,"
-							else:
-								if table_fields[j].data_type.strip().lower() == 'date':
-									dt_fmt = self.getbetween(table_fields[j].comment,'[',']')
-									if dt_fmt.strip() != '':
-										newline += "str_to_date('" + self.clean_text(row[j]) + "','" + dt_fmt + "'),"
-									else:
-										newline += "'" + self.clean_text(row[j]) + "',"
-
-								elif table_fields[j].data_type.strip().lower() == 'timestamp':
-									dt_fmt = self.getbetween(table_fields[j].comment,'[',']')
-									if dt_fmt.strip() != '':
-										newline += "str_to_date('" + self.clean_text(row[j]) + "','" + dt_fmt + "'),"
-									else:
-										newline += "'" + self.clean_text(row[j]) + "',"
-
-								elif table_fields[j].Need_Quotes == 'QUOTE':
-									newline += "'" + self.clean_text(row[j]).replace("'",'').replace('"','') + "',"
-								else:
-									val = self.clean_text(row[j]).replace("'",'').replace('"','')
-									if val == '':
-										newline += "NULL,"
-									else:
-										newline += val + ","
-
-							
-						ilines += newline[:-1] + '),'
-						
-						if batchcount > 1:
-							qry = isqlhdr + ilines[:-1]
-							#print(qry)
-							#sys.exit()
-							batchcount = 0
-							ilines = ''
-							self.execute(qry)
-
-		if batchcount > 0:
-			qry = isqlhdr + ilines[:-1]
-			batchcount = 0
-			ilines = ''
-			print(qry)
-			self.execute(qry)
+			if rows_to_insert:
+				if not self.chk_conn():
+					self.connect()
+				try:
+					self.dbconn.executemany(insert_sql, rows_to_insert)
+					self.commit()
+				finally:
+					self.close()
 
 	def does_table_exist(self,tblname):
 		self.connect()
