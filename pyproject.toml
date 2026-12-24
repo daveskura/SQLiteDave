@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sqlitedave_package"
-version = "2.1.0"
+version = "2.1.1"
 
 description = "A lightweight Python library for simplified SQLite database management, SQL execution, and reliable CSV import and export."
 
