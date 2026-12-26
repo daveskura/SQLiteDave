@@ -1,6 +1,15 @@
+# Saved connections, query logs and local databases
+.schemawiz_config*
+.querylog
+local_sqlite_db
+*_db
+*.db
+*.sqlite
 
-src/sqlitedave_package/folder_details.tsv
-src/sqlitedave_package/local_sqlite_db
+# Data files (the sample used by the test scripts is the exception)
+*.csv
+*.tsv
+!tests/tesla.csv
 
 # Local editor configuration
 SQLiteDave.geany
@@ -8,6 +17,7 @@ SQLiteDave.geany
 # Python generated files
 __pycache__/
 *.py[cod]
+.venv/
 
 # Local backup files
 *.backup
@@ -21,3 +31,7 @@ __pycache__/
 build/
 dist/
 *.egg-info/
+
+# Local scratch SQL
+*.sql
+*.ddl

@@ -1,40 +1,23 @@
-
 [build-system]
-requires = ["hatchling", "garbledave_package"]
+requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
 name = "sqlitedave_package"
-version = "2.1.1"
-
-description = "A lightweight Python library for simplified SQLite database management, SQL execution, and reliable CSV import and export."
-
+version = "2.2.0"
+description = "A simple Python wrapper for SQLite: connect, run queries, and load or export csv files."
 readme = "README.md"
-
 requires-python = ">=3.7"
-
 dependencies = [
     "garbledave_package >= 1.0.0"
 ]
-
 authors = [
     { name = "Dave Skura", email = "dskura@gmail.com" },
 ]
-
-keywords = [
-    "sqlite",
-    "sqlite3",
-    "database",
-    "python",
-    "sql",
-    "csv",
-    "data-management",
-    "database-management"
-]
-
+keywords = ["sqlite", "sqlite3", "database", "csv", "import", "export", "sql"]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
     "Operating System :: OS Independent",
     "Topic :: Database",
     "Topic :: Software Development :: Libraries :: Python Modules",
@@ -42,5 +25,26 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://github.com/daveskura/SQLiteDave"
-Repository = "https://github.com/daveskura/SQLiteDave"
+Changelog = "https://github.com/daveskura/SQLiteDave/blob/main/CHANGELOG.md"
 "Author LinkedIn" = "https://www.linkedin.com/in/daveskura"
+
+# Only ship the code: no sample data, databases or saved connection files.
+[tool.hatch.build.targets.wheel]
+only-include = [
+    "src/sqlitedave_package/__init__.py",
+    "src/sqlitedave_package/sqlitedave.py",
+    "src/sqlitedave_package/query.py",
+    "src/sqlitedave_package/execute.py",
+]
+sources = ["src"]
+
+[tool.hatch.build.targets.sdist]
+only-include = [
+    "src/sqlitedave_package/__init__.py",
+    "src/sqlitedave_package/sqlitedave.py",
+    "src/sqlitedave_package/query.py",
+    "src/sqlitedave_package/execute.py",
+    "tests/test_sqlitedave.py",
+    "tests/test_fixes.py",
+    "CHANGELOG.md",
+]

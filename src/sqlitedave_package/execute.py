@@ -3,15 +3,16 @@
   
   File Description:
 """
+import os
 import sys
-from sqlitedave import sqlite_db
+from sqlitedave_package.sqlitedave import sqlite_db, text_encoding
 
 def main():
 	mydb = sqlite_db()
-	if len(sys.argv) == 1 or sys.argv[1] == 'execute.py': # no parameters
+	if len(sys.argv) == 1: # no parameters
 		print('')
 		print('usage: ')
-		print('py -m sqlitedave_package.execute [query] ') 
+		print('py -m sqlitedave_package.execute [query or filename] ') 
 		print('-----------')
 		mydb.connect()
 		print(mydb.dbstr())
@@ -21,35 +22,23 @@ def main():
 		mydb.connect()
 		print(mydb.dbstr())
 		parameter = sys.argv[1]
-		if check_isafile(parameter):
-			#print('is a file')
-			f = open(parameter,'r')
-			query = f.read()
-			f.close()
+		if os.path.isfile(parameter):
+			with open(parameter,'r',encoding=text_encoding(parameter)) as f:
+				query = f.read()
 		else:
-			#print('is not a file')
 			query = parameter
 		
 		print(query)
 		print('------ ------ ------\n')
 		
 		try:
-			data = mydb.execute(query)
+			mydb.execute(query)
 			print('Success')
 		except Exception as e:
 			print(str(e))
-			
+			sys.exit(1)
+
 		mydb.close()
-		
-	sys.exit(0)
-
-def check_isafile(possible_filename):
-	try:
-		f =open(possible_filename,'r')
-		f.close()
-		return True
-	except:
-		return False
-
+	
 if __name__ == '__main__':
 	main()
