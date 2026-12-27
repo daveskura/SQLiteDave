@@ -6,10 +6,9 @@ local_sqlite_db
 *.db
 *.sqlite
 
-# Data files (the sample used by the test scripts is the exception)
+# Data files
 *.csv
 *.tsv
-!tests/tesla.csv
 
 # Local editor configuration
 SQLiteDave.geany
